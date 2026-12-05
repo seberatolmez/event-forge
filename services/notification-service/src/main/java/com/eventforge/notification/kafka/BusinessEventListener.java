@@ -82,10 +82,8 @@ public class BusinessEventListener {
             processing.run();
         } catch (DuplicateKeyException e) {
             log.info("Event {} already processed, notification already created", eventId);
-        } catch (IllegalArgumentException e) {
-            // Retrying a deterministically invalid event can never succeed and would block its partition forever.
-            log.error("Discarding invalid event {}: {}", eventId, e.getMessage());
         }
+        // Transient and permanent failures propagate to the Kafka error handler, which retries or dead-letters them.
         acknowledgment.acknowledge();
     }
 }

@@ -300,7 +300,7 @@ services:
     command:
       - |
         set -e
-        for topic in orders payments inventory notifications payments.retry payments.dlq inventory.retry inventory.dlq; do
+        for topic in orders payments inventory notifications notifications.dlq payments.retry payments.dlq inventory.retry inventory.dlq; do
           kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic "$${topic}" --partitions 6 --replication-factor 3
         done
         echo "EventForge Kafka topics are ready."

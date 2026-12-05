@@ -3,6 +3,13 @@ spring:
     name: notification-service
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:19093,localhost:19094}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+      properties:
+        "[schema.registry.url]": ${SCHEMA_REGISTRY_URL:http://localhost:8085}
+        "[value.subject.name.strategy]": io.confluent.kafka.serializers.subject.TopicRecordNameStrategy
     consumer:
       group-id: ${NOTIFICATION_CONSUMER_GROUP_ID:notification-service}
       enable-auto-commit: false
@@ -42,6 +49,8 @@ eventforge:
       payments-topic: ${KAFKA_PAYMENTS_TOPIC:payments}
       inventory-topic: ${KAFKA_INVENTORY_TOPIC:inventory}
       retry-backoff-ms: ${NOTIFICATION_CONSUMER_RETRY_BACKOFF_MS:1000}
+      retry-max-attempts: ${NOTIFICATION_CONSUMER_RETRY_MAX_ATTEMPTS:3}
+      dlq-topic: ${KAFKA_NOTIFICATION_DLQ_TOPIC:notifications.dlq}
 
 management:
   endpoints:
