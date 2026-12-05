@@ -5,7 +5,7 @@ import java.util.stream.IntStream;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
@@ -80,7 +80,9 @@ public class BusinessEventListener {
     private void run(UUID eventId, Runnable processing, Acknowledgment acknowledgment) {
         try {
             processing.run();
-        } catch (DuplicateKeyException e) {
+        } catch (DataIntegrityViolationException e) {
+            // Hibernate translates the UNIQUE(event_id) violation to the parent type, not always to
+            // DuplicateKeyException; a duplicate must be discarded, never retried or dead-lettered.
             log.info("Event {} already processed, notification already created", eventId);
         }
         // Transient and permanent failures propagate to the Kafka error handler, which retries or dead-letters them.
