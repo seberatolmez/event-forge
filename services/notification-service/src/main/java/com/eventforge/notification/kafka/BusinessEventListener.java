@@ -1,5 +1,6 @@
 package com.eventforge.notification.kafka;
 
+import java.sql.SQLException;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -77,12 +78,24 @@ public class BusinessEventListener {
         }
     }
 
+    private static boolean isUniqueViolation(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void run(UUID eventId, Runnable processing, Acknowledgment acknowledgment) {
         try {
             processing.run();
         } catch (DataIntegrityViolationException e) {
-            // Hibernate translates the UNIQUE(event_id) violation to the parent type, not always to
-            // DuplicateKeyException; a duplicate must be discarded, never retried or dead-lettered.
+            // JPA translates the UNIQUE(event_id) violation to the parent type, not to DuplicateKeyException.
+            // Only a unique violation means "already processed"; any other integrity error is a real failure.
+            if (!isUniqueViolation(e)) {
+                throw e;
+            }
             log.info("Event {} already processed, notification already created", eventId);
         }
         // Transient and permanent failures propagate to the Kafka error handler, which retries or dead-letters them.
