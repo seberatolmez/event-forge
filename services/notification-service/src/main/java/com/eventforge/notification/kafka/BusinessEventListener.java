@@ -1,11 +1,12 @@
 package com.eventforge.notification.kafka;
 
+import java.sql.SQLException;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
@@ -77,15 +78,27 @@ public class BusinessEventListener {
         }
     }
 
+    private static boolean isUniqueViolation(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void run(UUID eventId, Runnable processing, Acknowledgment acknowledgment) {
         try {
             processing.run();
-        } catch (DuplicateKeyException e) {
+        } catch (DataIntegrityViolationException e) {
+            // JPA translates the UNIQUE(event_id) violation to the parent type, not to DuplicateKeyException.
+            // Only a unique violation means "already processed"; any other integrity error is a real failure.
+            if (!isUniqueViolation(e)) {
+                throw e;
+            }
             log.info("Event {} already processed, notification already created", eventId);
-        } catch (IllegalArgumentException e) {
-            // Retrying a deterministically invalid event can never succeed and would block its partition forever.
-            log.error("Discarding invalid event {}: {}", eventId, e.getMessage());
         }
+        // Transient and permanent failures propagate to the Kafka error handler, which retries or dead-letters them.
         acknowledgment.acknowledge();
     }
 }
