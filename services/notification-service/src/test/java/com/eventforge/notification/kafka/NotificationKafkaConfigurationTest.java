@@ -1,6 +1,7 @@
 package com.eventforge.notification.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -92,6 +93,14 @@ class NotificationKafkaConfigurationTest {
         verify(producer).send(captor.capture(), any(Callback.class));
         assertThat(captor.getValue().topic()).isEqualTo(DLQ_TOPIC);
         assertThat(header(captor.getValue(), "consumer")).isEqualTo("notification-service");
+    }
+
+    @Test
+    void retryMaxAttemptsBelowOneIsRejectedAtStartup() {
+        assertThatThrownBy(() -> new NotificationKafkaConfiguration()
+                .notificationConsumerErrorHandler(template, DLQ_TOPIC, 10L, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("retry-max-attempts");
     }
 
     @Test

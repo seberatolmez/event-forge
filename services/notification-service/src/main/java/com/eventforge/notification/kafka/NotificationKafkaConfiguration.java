@@ -66,6 +66,9 @@ public class NotificationKafkaConfiguration {
     }
 
     private static ExponentialBackOffWithMaxRetries backOff(long retryBackoffMs, int retryMaxAttempts) {
+        if (retryMaxAttempts < 1) {
+            throw new IllegalArgumentException("eventforge.notification.consumer.retry-max-attempts must be >= 1");
+        }
         ExponentialBackOffWithMaxRetries backOff = new ExponentialBackOffWithMaxRetries(retryMaxAttempts - 1);
         backOff.setInitialInterval(retryBackoffMs);
         backOff.setMultiplier(2.0);
